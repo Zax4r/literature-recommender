@@ -173,7 +173,12 @@ export default function Chat() {
                     onDone={() => { setTypingId(null); scrollDown(); }}
                   />
                 ) : (
-                  <span className="plain">{m.content}</span>
+                  <span className="plain">
+                    {m.payload?.source === "whisper" && (
+                      <span className="voice-mark" title="Распознано с голоса">🎤 </span>
+                    )}
+                    {m.content}
+                  </span>
                 )}
               </div>
               {m.id !== typingId && !!m.payload?.recommendations?.length && (

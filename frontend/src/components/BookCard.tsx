@@ -31,6 +31,12 @@ export default function BookCard({ index = 0, book, reason, stores, onOpen, onCh
       <div className="meta">
         <div className="title">{book.title}</div>
         <div className="muted">{book.author.split(";").join(", ")}</div>
+        {((book.title_original && book.title_original !== book.title) ||
+          (book.author_original && book.author_original !== book.author)) && (
+          <div className="muted original">
+            {[book.title_original, book.author_original].filter(Boolean).join(" · ")}
+          </div>
+        )}
         {book.status && (
           <div className="badge">
             {STATUSES[book.status]}

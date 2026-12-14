@@ -84,6 +84,32 @@ def test_requires_auth(client: TestClient) -> None:
     assert client.get("/api/v1/chat/sessions").status_code == 401
 
 
+def test_voice_message_is_shown_as_transcript(
+    client: TestClient, auth: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def transcribe(**_: Any) -> tuple[str, str, str]:
+        return "", "Тёмное фэнтези про магов", "whisper"
+
+    async def run_chat(**_: Any) -> dict[str, Any]:
+        return {"intent": "recommend", "answer": "Вот подборка", "recommendations": []}
+
+    monkeypatch.setattr(
+        "app.api.routes.chat_sessions.uploader.process_chat_input", transcribe
+    )
+    monkeypatch.setattr(orchestrator, "run_chat", run_chat)
+    chat = client.post("/api/v1/chat/sessions", headers=auth).json()
+    res = client.post(
+        f"/api/v1/chat/sessions/{chat['id']}/messages",
+        headers=auth,
+        files={"file": ("voice.webm", b"audio", "audio/webm")},
+    )
+    user = events(res.text)[0][1]
+    assert user["content"] == "Тёмное фэнтези про магов"
+    assert user["payload"] == {"source": "whisper"}
+    saved = client.get(f"/api/v1/chat/sessions/{chat['id']}", headers=auth).json()
+    assert saved["title"] == "Тёмное фэнтези про магов"
+
+
 def test_recommendations_land_in_history(
     client: TestClient, auth: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

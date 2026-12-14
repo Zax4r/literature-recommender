@@ -58,6 +58,12 @@ export default function BookDialog({ id, onClose }: { id: number; onClose(): voi
         <>
           <h2>{book.title}</h2>
           <div className="muted">{book.author.split(";").join(", ")}</div>
+          {((book.title_original && book.title_original !== book.title) ||
+            (book.author_original && book.author_original !== book.author)) && (
+            <div className="muted original">
+              {[book.title_original, book.author_original].filter(Boolean).join(" · ")}
+            </div>
+          )}
           <p>{book.description}</p>
           <div className="chips">
             {[...book.genres, ...book.tropes].map((t) => <span className="chip" key={t}>{t}</span>)}

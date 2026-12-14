@@ -26,7 +26,7 @@ def normalize_tag_name(name: str) -> str:
 
 
 def store_url(book: Book) -> str:
-    query = f"{book.title} {book.author}"
+    query = f"{book.title_ru or book.title} {book.author_ru or book.author}"
     return settings.STORE_SEARCH_URL.format(query=quote_plus(query))
 
 
@@ -52,8 +52,10 @@ def to_list_items(db: Session, user: User | None, books: list[Book]) -> list[Boo
     return [
         BookListItem(
             id=b.id,
-            title=b.title,
-            author=b.author,
+            title=b.title_ru or b.title,
+            author=b.author_ru or b.author,
+            title_original=b.title if b.title_ru else None,
+            author_original=b.author if b.author_ru else None,
             is_favorite=b.id in favorites,
             status=entries[b.id].status if b.id in entries else None,  # type: ignore[arg-type]
             rating=entries[b.id].rating if b.id in entries else None,

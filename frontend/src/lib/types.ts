@@ -32,6 +32,8 @@ export interface Book {
   id: number;
   title: string;
   author: string;
+  title_original?: string | null;
+  author_original?: string | null;
   is_favorite: boolean;
   status: Status | null;
   rating: number | null;
@@ -78,6 +80,8 @@ export interface AiBook {
   book_id?: number | null;
   title: string;
   author: string;
+  title_original?: string | null;
+  author_original?: string | null;
   genres: string[];
   tropes: string[];
   description: string;
@@ -88,7 +92,7 @@ export interface ChatMessage {
   id: number;
   role: "user" | "assistant";
   content: string;
-  payload: { intent?: string; recommendations?: AiBook[] } | null;
+  payload: { intent?: string; recommendations?: AiBook[]; matched?: unknown; source?: string } | null;
   created_at: string;
 }
 

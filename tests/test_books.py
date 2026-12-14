@@ -27,6 +27,28 @@ def test_book_detail(client: TestClient, imported: None) -> None:
     assert client.get("/api/v1/books/999").status_code == 404
 
 
+def test_localized_book_uses_russian_title_and_store_query(
+    client: TestClient, imported: None, session_factory: sessionmaker[Session]
+) -> None:
+    from urllib.parse import quote_plus
+
+    with session_factory() as session:
+        book = session.get(Book, 1)
+        assert book is not None
+        book.title_ru = "Книга"
+        book.author_ru = "Автор"
+        session.commit()
+
+    detail = client.get("/api/v1/books/1").json()
+    assert detail["title"] == "Книга"
+    assert detail["author"] == "Автор"
+    assert detail["title_original"] == "Book 1"
+    assert detail["author_original"] == "Author 1"
+    assert detail["store_url"].startswith(
+        f"https://oz.by/search/?q={quote_plus('Книга Автор')}"
+    )
+
+
 def test_favorites_flow(client: TestClient, auth: dict[str, str], imported: None) -> None:
     assert client.put("/api/v1/books/2/favorite", headers=auth).status_code == 204
     assert client.put("/api/v1/books/2/favorite", headers=auth).status_code == 204

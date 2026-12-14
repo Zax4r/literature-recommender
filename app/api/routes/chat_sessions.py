@@ -98,8 +98,21 @@ async def send_message(
     text, untrusted, source = await uploader.process_chat_input(message=message, file=file)
 
     history = [{"role": m.role, "content": m.content} for m in chat.messages[-HISTORY_LIMIT:]]
-    shown = text or f"[файл: {file.filename if file else ''}]"
-    user_msg = ChatMessage(session_id=chat.id, role="user", content=shown)
+    if source == "whisper":
+        # Голосовой запрос показываем распознанным текстом, а не именем webm-файла:
+        # пользователь должен видеть, что именно услышала модель.
+        heard = (untrusted or "").strip()
+        shown = "\n".join(part for part in (text, heard) if part).strip()
+        if not shown:
+            shown = f"[голосовое сообщение: {file.filename if file else ''}]"
+    else:
+        shown = text or f"[файл: {file.filename if file else ''}]"
+    user_msg = ChatMessage(
+        session_id=chat.id,
+        role="user",
+        content=shown,
+        payload={"source": source} if source != "chat" else None,
+    )
     db.add(user_msg)
     if chat.title == DEFAULT_TITLE:
         chat.title = shown[:TITLE_CHARS]

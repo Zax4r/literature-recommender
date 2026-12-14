@@ -20,6 +20,10 @@ class Book(Base):
     source_idx: Mapped[int] = mapped_column(unique=True)
     title: Mapped[str] = mapped_column(Text)
     author: Mapped[str] = mapped_column(Text)
+    # Русские названия и авторы для карточек и поиска в русских магазинах.
+    # Заполняются лениво: при первом показе книги в рекомендациях.
+    title_ru: Mapped[str | None] = mapped_column(Text, nullable=True)
+    author_ru: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str] = mapped_column(Text)
     genres: Mapped[list[str]] = mapped_column(TextArray, default=list)
     tropes: Mapped[list[str]] = mapped_column(TextArray, default=list)

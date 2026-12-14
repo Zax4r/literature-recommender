@@ -13,7 +13,7 @@ from typing import Any
 
 from app.core.config import settings
 from app.services.ai import context
-from app.services.ai.agents import book_shop_agent, extractor, formatter, router_agent
+from app.services.ai.agents import book_shop_agent, extractor, formatter, localizer, router_agent
 from app.services.search import db_fallback, qdrant_search
 
 logger = logging.getLogger("orchestrator")
@@ -757,10 +757,30 @@ async def run_chat(
         base.update(_simple("recommend", answer, reason=decision.get("reason", "")))
         return base
 
+    # Русские названия и авторы: каталог англоязычный, а русские магазины
+    # ищут по русскому названию. Переводим только попавшие в подборку книги
+    # и кэшируем результат в БД; сбой перевода не блокирует рекомендации.
+    localized = await _bounded(
+        localizer.localize_cards(cards),
+        settings.AGENT_TIMEOUT_SECONDS,
+        cards,
+        label="localizer",
+    )
+    display_cards = [
+        {
+            **c,
+            "title_original": c["title"],
+            "author_original": c.get("author", ""),
+            "title": c.get("title_ru") or c["title"],
+            "author": c.get("author_ru") or c.get("author", ""),
+        }
+        for c in localized
+    ]
+
     # Магазины и форматтер выполняются параллельно: тексту ответа ссылки не нужны.
     formatter_task = asyncio.create_task(
         formatter.compose_answer(
-            cards,
+            display_cards,
             {},
             formatter_summary,
             matched_genres=current_genres,
@@ -771,7 +791,15 @@ async def run_chat(
     stores_by_title: dict[str, list[dict]] = {}
     with_stores = await _bounded(
         book_shop_agent.find_stores(
-            [{"title": c["title"], "author": c["author"]} for c in cards]
+            [
+                {
+                    "title": c["title"],
+                    "author": c["author"],
+                    "title_original": c.get("title_original", ""),
+                    "author_original": c.get("author_original", ""),
+                }
+                for c in display_cards
+            ]
         ),
         settings.SHOP_TIMEOUT_SECONDS + settings.AGENT_TIMEOUT_SECONDS,
         [],
@@ -783,18 +811,20 @@ async def run_chat(
     answer = await _bounded(
         formatter_task,
         settings.AGENT_TIMEOUT_SECONDS,
-        _fallback_answer(cards),
+        _fallback_answer(display_cards),
         label="formatter",
     )
     mark("formatter")
 
     recommendations = []
-    for c in cards:
+    for c in display_cards:
         recommendations.append(
             {
                 "source_idx": c.get("source_idx"),
                 "title": c["title"],
                 "author": c.get("author", ""),
+                "title_original": c.get("title_original", ""),
+                "author_original": c.get("author_original", ""),
                 "genres": c.get("genres", []),
                 "tropes": c.get("tropes", []),
                 "description": (c.get("description") or "")[:600],

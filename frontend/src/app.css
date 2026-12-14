@@ -89,6 +89,7 @@ button.big { padding: 13px 28px; font-size: 17px; border-radius: 999px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .muted { color: var(--muted); font-size: 14px; }
+.original { font-size: 12px; opacity: .8; }
 .error { color: var(--danger); min-height: 1.4em; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
 .row.center { justify-content: center; }
@@ -208,6 +209,7 @@ button.big { padding: 13px 28px; font-size: 17px; border-radius: 999px; }
 .msg.user { align-self: flex-end; align-items: flex-end; }
 .bubble { padding: 12px 18px; border-radius: 22px 22px 22px 6px; background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--glass-line); box-shadow: 0 4px 14px rgba(140, 70, 30, .08); }
 .user .bubble { background: var(--grad); border-color: transparent; color: #fff; border-radius: 22px 22px 6px 22px; }
+.user .bubble .voice-mark { opacity: .9; }
 .cards { display: grid; gap: 10px; }
 .typing { display: flex; gap: 6px; padding: 16px 20px; }
 .typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite ease-in-out; }

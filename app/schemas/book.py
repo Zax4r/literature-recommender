@@ -16,6 +16,8 @@ class BookListItem(BaseModel):
     id: int
     title: str
     author: str
+    title_original: str | None = None
+    author_original: str | None = None
     is_favorite: bool
     status: Status | None
     rating: int | None

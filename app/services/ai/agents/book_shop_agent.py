@@ -34,8 +34,26 @@ def _safe_urlsplit(url: str):
     return parsed
 
 
+def _search_terms(book: dict) -> str:
+    """Название и автор для поиска: русские вместе с оригинальными.
+
+    Русское издание ищется по русскому названию, но оригинал в запросе
+    помогает магазинам, где книга заведена под английским названием."""
+    parts: list[str] = []
+    for value in (
+        book.get("title", ""),
+        book.get("title_original", ""),
+        book.get("author", ""),
+        book.get("author_original", ""),
+    ):
+        value = str(value).strip()
+        if value and value.lower() not in {p.lower() for p in parts}:
+            parts.append(value)
+    return " ".join(parts)
+
+
 def _template_stores(book: dict) -> list[dict]:
-    q = quote(f"{book.get('title', '')} {book.get('author', '')}".strip())
+    q = quote(_search_terms(book))
     return [
         {"name": name, "url": template.format(q=q), "kind": "paper"}
         for name, template in BOOK_SHOP_SEARCH_TEMPLATES.items()
@@ -120,7 +138,7 @@ async def find_stores(books: list[dict]) -> list[dict]:
     # SHOP_MAX_BOOKS книг, остальным сразу даём шаблонные ссылки.
     web_books = books[: settings.SHOP_MAX_BOOKS]
     queries = [
-        f"{b.get('title', '')} {b.get('author', '')} купить Беларусь книжный магазин".strip()
+        f"{_search_terms(b)} купить Беларусь книжный магазин".strip()
         for b in web_books
     ]
 
@@ -150,7 +168,9 @@ async def find_stores(books: list[dict]) -> list[dict]:
         # Фолбэк: модель с :online ищет сама.
         try:
             lines = "\n".join(
-                f"- {b.get('title', '')} — {b.get('author', '')}" for b in web_books
+                f"- {b.get('title', '')} ({b.get('title_original', '')}) — "
+                f"{b.get('author', '')} ({b.get('author_original', '')})"
+                for b in web_books
             )
             joined = await asyncio.wait_for(
                 web_search.search_via_online_model(
