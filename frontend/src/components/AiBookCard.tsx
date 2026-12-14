@@ -1,5 +1,11 @@
 import type { AiBook } from "../lib/types";
 
+const STORE_GROUPS = [
+  { key: "ru", label: "Русские магазины" },
+  { key: "intl", label: "Зарубежные" },
+  { key: "catalog", label: "Каталог" },
+] as const;
+
 export default function AiBookCard({ book, index, onOpen }: { book: AiBook; index: number; onOpen(id: number): void }) {
   const original = [book.title_original, book.author_original].filter(Boolean).join(" · ");
   return (
@@ -17,15 +23,20 @@ export default function AiBookCard({ book, index, onOpen }: { book: AiBook; inde
         ))}
       </div>
       {book.description && <p>{book.description}</p>}
-      {book.stores.length > 0 && (
-        <div className="stores">
-          {book.stores.map((s) => (
-            <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">
-              {s.name}{s.kind === "ebook" ? " · e-book" : ""}
-            </a>
-          ))}
-        </div>
-      )}
+      {STORE_GROUPS.map(({ key, label }) => {
+        const items = book.stores.filter((s) => (s.region ?? "ru") === key);
+        if (!items.length) return null;
+        return (
+          <div className="stores" key={key}>
+            <span className="store-label">{label}</span>
+            {items.map((s) => (
+              <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">
+                {s.name}{s.kind === "ebook" ? " · e-book" : ""}
+              </a>
+            ))}
+          </div>
+        );
+      })}
     </article>
   );
 }

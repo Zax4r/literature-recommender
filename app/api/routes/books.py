@@ -6,7 +6,13 @@ from sqlalchemy import func, select
 from app.api.deps import CurrentUser, DbSession, OptionalUser
 from app.models import Book, Favorite
 from app.schemas.book import BookDetail, BookPage
-from app.services.books import book_tags, get_book_or_404, store_url, to_list_items
+from app.services.books import (
+    book_tags,
+    get_book_or_404,
+    goodreads_url,
+    store_url,
+    to_list_items,
+)
 
 router = APIRouter(prefix="/books", tags=["books"])
 
@@ -35,6 +41,7 @@ def read_book(book_id: int, db: DbSession, user: OptionalUser) -> BookDetail:
         genres=book.genres,
         tropes=book.tropes,
         store_url=store_url(book),
+        goodreads_url=goodreads_url(book),
         tags=book_tags(db, book.id, user),
     )
 

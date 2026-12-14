@@ -51,6 +51,7 @@ export interface BookDetail extends Book {
   genres: string[];
   tropes: string[];
   store_url: string;
+  goodreads_url: string;
   tags: Tag[];
 }
 
@@ -73,7 +74,8 @@ export interface Recommendation {
 export interface Store {
   name: string;
   url: string;
-  kind: "paper" | "ebook";
+  kind: "paper" | "ebook" | "catalog";
+  region?: "ru" | "intl" | "catalog";
 }
 
 export interface AiBook {

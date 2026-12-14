@@ -1,6 +1,6 @@
 """Агент поиска по магазинам (Беларусь).
 
-Получает ТОЛЬКО названия/авторов книг (никакого сырого текста пользователя),
+Получает ТОЛЬКО русские названия/авторов книг (никакого сырого текста пользователя),
 ищет в интернете, где книгу можно купить/найти (бумажную и электронную),
 фильтрует ссылки по белому списку доменов и возвращает карточки со ссылками.
 При недоступности web-поиска — стабильные ссылки-шаблоны на страницы поиска.
@@ -10,7 +10,11 @@ import asyncio
 import logging
 from urllib.parse import quote, urlsplit
 
-from app.core.config import settings, BOOK_SHOP_SEARCH_TEMPLATES
+from app.core.config import (
+    BOOK_SHOP_SEARCH_TEMPLATES,
+    GOODREADS_SEARCH_URL,
+    settings,
+)
 from app.services.ai import PROJECT_ROOT
 from app.services.ai.clients.llm import chat_completion
 from app.services.ai.guard import parse_json_llm, wrap_untrusted
@@ -34,18 +38,36 @@ def _safe_urlsplit(url: str):
     return parsed
 
 
-def _search_terms(book: dict) -> str:
-    """Название и автор для поиска: русские вместе с оригинальными.
+def _region_for_url(url: str) -> str:
+    """Регион магазина по домену: русский, зарубежный или каталог."""
+    parsed = _safe_urlsplit(url)
+    if parsed is None:
+        return "ru"
+    host = parsed.netloc.lower().removeprefix("www.")
+    for template in BOOK_SHOP_SEARCH_TEMPLATES.values():
+        template_host = (urlsplit(template["url"]).netloc or "").lower().removeprefix("www.")
+        if template_host and (host == template_host or host.endswith("." + template_host)):
+            return template["region"]
+    if any(part in host for part in ("amazon.", "abebooks.", "ebay.", "bookfinder.")):
+        return "intl"
+    return "ru"
 
-    Русское издание ищется по русскому названию, но оригинал в запросе
-    помогает магазинам, где книга заведена под английским названием."""
+
+def _search_terms(book: dict, *, original: bool = False) -> str:
+    """Название и автор для поиска в магазинах.
+
+    Русские магазины получают русский вариант, зарубежные — оригинальный.
+    Если нужного варианта нет, используется то, что есть, чтобы запрос не был пустым.
+    """
+    if original:
+        title = book.get("title_original") or book.get("title", "")
+        author = book.get("author_original") or book.get("author", "")
+    else:
+        title = book.get("title") or book.get("title_original", "")
+        author = book.get("author") or book.get("author_original", "")
+
     parts: list[str] = []
-    for value in (
-        book.get("title", ""),
-        book.get("title_original", ""),
-        book.get("author", ""),
-        book.get("author_original", ""),
-    ):
+    for value in (title, author):
         value = str(value).strip()
         if value and value.lower() not in {p.lower() for p in parts}:
             parts.append(value)
@@ -53,11 +75,46 @@ def _search_terms(book: dict) -> str:
 
 
 def _template_stores(book: dict) -> list[dict]:
-    q = quote(_search_terms(book))
-    return [
-        {"name": name, "url": template.format(q=q), "kind": "paper"}
+    """Шаблонные ссылки: русские магазины по-русски, зарубежные по-оригиналу."""
+    ru_q = quote(_search_terms(book))
+    intl_q = quote(_search_terms(book, original=True))
+    stores = [
+        {
+            "name": name,
+            "url": template["url"].format(q=intl_q if template["region"] == "intl" else ru_q),
+            "kind": template["kind"],
+            "region": template["region"],
+        }
         for name, template in BOOK_SHOP_SEARCH_TEMPLATES.items()
     ]
+    stores.append(
+        {
+            "name": "Goodreads",
+            "url": GOODREADS_SEARCH_URL.format(q=intl_q),
+            "kind": "catalog",
+            "region": "catalog",
+        }
+    )
+    return stores
+
+
+def _host(url: str) -> str:
+    parsed = _safe_urlsplit(url)
+    return parsed.netloc.lower().removeprefix("www.") if parsed else ""
+
+
+def _merge_stores(*groups: list[dict]) -> list[dict]:
+    """Объединяет ссылки, оставляя по одной на магазин (домен)."""
+    seen: set[str] = set()
+    out: list[dict] = []
+    for group in groups:
+        for store in group:
+            host = _host(str(store.get("url", "")))
+            if not host or host in seen:
+                continue
+            seen.add(host)
+            out.append(store)
+    return out
 
 
 def _apply_whitelist(parsed: dict | list | None) -> dict[str, list[dict]]:
@@ -115,6 +172,7 @@ def _apply_whitelist(parsed: dict | list | None) -> dict[str, list[dict]]:
                     or host.split(".")[0].capitalize(),
                     "url": url,
                     "kind": "ebook" if str(store.get("kind", "")) == "ebook" else "paper",
+                    "region": _region_for_url(url),
                 }
             )
         if stores:
@@ -123,11 +181,12 @@ def _apply_whitelist(parsed: dict | list | None) -> dict[str, list[dict]]:
 
 
 async def find_stores(books: list[dict]) -> list[dict]:
-    """Возвращает books со ссылками магазинов:
-    [{"title", "author", "stores": [{"name", "url", "kind"}]}].
+    """Возвращает books со ссылками магазинов.
 
-    Web-поиск дорогой и медленный, поэтому ограничиваем количество книг
-    (SHOP_MAX_BOOKS) и жёсткий таймаут этапа (SHOP_TIMEOUT_SECONDS).
+    Русские магазины ищутся по русскому названию/автору, зарубежные — по
+    оригинальным, Goodreads добавляется отдельным каталогом. Web-поиск дорогой
+    и медленный, поэтому ограничиваем количество книг (SHOP_MAX_BOOKS) и
+    жёсткий таймаут этапа (SHOP_TIMEOUT_SECONDS).
     """
     if not books:
         return []
@@ -168,9 +227,7 @@ async def find_stores(books: list[dict]) -> list[dict]:
         # Фолбэк: модель с :online ищет сама.
         try:
             lines = "\n".join(
-                f"- {b.get('title', '')} ({b.get('title_original', '')}) — "
-                f"{b.get('author', '')} ({b.get('author_original', '')})"
-                for b in web_books
+                f"- {b.get('title', '')} — {b.get('author', '')}" for b in web_books
             )
             joined = await asyncio.wait_for(
                 web_search.search_via_online_model(
@@ -209,6 +266,11 @@ async def find_stores(books: list[dict]) -> list[dict]:
     out = []
     for b in books:
         title_key = str(b.get("title", "")).strip().lower()
-        stores = by_title.get(title_key) if b in web_books else None
-        out.append({**b, "stores": stores if stores else _template_stores(b)})
+        web_stores = by_title.get(title_key) if b in web_books else None
+        out.append(
+            {
+                **b,
+                "stores": _merge_stores(web_stores or [], _template_stores(b)),
+            }
+        )
     return out

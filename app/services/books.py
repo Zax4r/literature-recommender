@@ -4,7 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import GOODREADS_SEARCH_URL, settings
 from app.models import Book, BookTag, Favorite, Tag, TagVote, User, UserBook
 from app.schemas.book import BookListItem, TagOut
 
@@ -28,6 +28,11 @@ def normalize_tag_name(name: str) -> str:
 def store_url(book: Book) -> str:
     query = f"{book.title_ru or book.title} {book.author_ru or book.author}"
     return settings.STORE_SEARCH_URL.format(query=quote_plus(query))
+
+
+def goodreads_url(book: Book) -> str:
+    query = f"{book.title} {book.author}"
+    return GOODREADS_SEARCH_URL.format(q=quote_plus(query))
 
 
 def to_list_items(db: Session, user: User | None, books: list[Book]) -> list[BookListItem]:

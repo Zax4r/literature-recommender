@@ -112,6 +112,7 @@ export default function BookDialog({ id, onClose }: { id: number; onClose(): voi
 
           <div className="row">
             <a href={book.store_url} target="_blank" rel="noopener noreferrer">Найти в магазине</a>
+            <a href={book.goodreads_url} target="_blank" rel="noopener noreferrer">Goodreads</a>
             <button style={{ marginLeft: "auto" }} onClick={() => dialog.current?.close()}>Закрыть</button>
           </div>
         </>

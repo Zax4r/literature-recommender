@@ -7,6 +7,43 @@ import pytest
 from app.services.ai.agents import localizer
 
 
+def test_shop_search_uses_only_russian_names() -> None:
+    from app.services.ai.agents.book_shop_agent import _search_terms
+
+    book = {
+        "title": "Владыка драконов",
+        "author": "Анжела Найт",
+        "title_original": "Master of Dragons",
+        "author_original": "Angela Knight",
+    }
+    assert _search_terms(book) == "Владыка драконов Анжела Найт"
+
+
+def test_store_templates_split_languages_and_add_goodreads() -> None:
+    from urllib.parse import unquote
+
+    from app.services.ai.agents.book_shop_agent import _template_stores
+
+    stores = _template_stores(
+        {
+            "title": "Владыка драконов",
+            "author": "Анжела Найт",
+            "title_original": "Master of Dragons",
+            "author_original": "Angela Knight",
+        }
+    )
+    ru = [s for s in stores if s["region"] == "ru"]
+    intl = [s for s in stores if s["region"] == "intl"]
+    catalog = [s for s in stores if s["region"] == "catalog"]
+
+    assert ru and intl
+    assert all("Master of Dragons" not in unquote(s["url"]) for s in ru)
+    assert all("Владыка драконов" not in unquote(s["url"]) for s in intl)
+    assert len(catalog) == 1
+    assert catalog[0]["name"] == "Goodreads"
+    assert "Master of Dragons" in unquote(catalog[0]["url"])
+
+
 def test_parse_accepts_only_known_source_idxs() -> None:
     raw = (
         '{"books": ['

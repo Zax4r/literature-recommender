@@ -66,22 +66,87 @@ class Settings(BaseSettings):
         "ozon.by",
         "ozon.ru",
         "wildberries.by",
+        "wildberries.ru",
         "books.by",
         "labirint.ru",
         "book24.ru",
         "litres.by",
         "litres.ru",
         "mybook.ru",
+        "amazon.com",
+        "amazon.co.uk",
+        "amazon.de",
+        "abebooks.com",
+        "abebooks.co.uk",
+        "ebay.com",
+        "ebay.de",
+        "bookfinder.com",
     ]
 
 
 settings = Settings()
 
-# Ссылки на страницы поиска магазинов (фолбэк, если web-поиск недоступен; проверены
-# вручную, открываются без логина). {q} заменяется на URL-encoded «название автор».
-BOOK_SHOP_SEARCH_TEMPLATES: dict[str, str] = {
-    "OZ.by": "https://oz.by/search/?q={q}",
-    "Литрес": "https://www.litres.ru/search/?q={q}",
-    "Лабиринт": "https://www.labirint.ru/search/{q}/",
-    "Goodreads": "https://www.goodreads.com/search?q={q}",
+# Ссылки на страницы поиска магазинов. region:
+#   ru      — русские магазины, запрос по русскому названию и автору;
+#   intl    — зарубежные магазины, запрос по оригинальному названию и автору;
+#   catalog — каталог Goodreads, не магазин.
+# {q} заменяется на URL-encoded «название автор».
+BOOK_SHOP_SEARCH_TEMPLATES: dict[str, dict[str, str]] = {
+    "OZ.by": {
+        "url": "https://oz.by/search/?q={q}",
+        "region": "ru",
+        "kind": "paper",
+    },
+    "Ozon.by": {
+        "url": "https://www.ozon.by/search/?text={q}",
+        "region": "ru",
+        "kind": "paper",
+    },
+    "Wildberries": {
+        "url": "https://www.wildberries.by/catalog/0/search.aspx?search={q}",
+        "region": "ru",
+        "kind": "paper",
+    },
+    "Book24": {
+        "url": "https://book24.ru/search/?q={q}",
+        "region": "ru",
+        "kind": "paper",
+    },
+    "Литрес": {
+        "url": "https://www.litres.ru/search/?q={q}",
+        "region": "ru",
+        "kind": "ebook",
+    },
+    "MyBook": {
+        "url": "https://mybook.ru/search/?q={q}",
+        "region": "ru",
+        "kind": "ebook",
+    },
+    "Лабиринт": {
+        "url": "https://www.labirint.ru/search/{q}/",
+        "region": "ru",
+        "kind": "paper",
+    },
+    "Amazon": {
+        "url": "https://www.amazon.com/s?k={q}",
+        "region": "intl",
+        "kind": "paper",
+    },
+    "AbeBooks": {
+        "url": "https://www.abebooks.com/servlet/SearchResults?kn={q}",
+        "region": "intl",
+        "kind": "paper",
+    },
+    "eBay": {
+        "url": "https://www.ebay.com/sch/i.html?_nkw={q}",
+        "region": "intl",
+        "kind": "paper",
+    },
+    "BookFinder": {
+        "url": "https://www.bookfinder.com/search/?keywords={q}",
+        "region": "intl",
+        "kind": "paper",
+    },
 }
+
+GOODREADS_SEARCH_URL = "https://www.goodreads.com/search?q={q}"

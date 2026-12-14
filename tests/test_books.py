@@ -24,6 +24,9 @@ def test_book_detail(client: TestClient, imported: None) -> None:
     assert book["tropes"] == ["Найденная семья", "Поиск пути, или судьба"]
     assert book["is_favorite"] is False and book["status"] is None
     assert book["store_url"].startswith("https://oz.by/search/?q=Book+1+Author+1")
+    assert book["goodreads_url"].startswith(
+        "https://www.goodreads.com/search?q=Book+1+Author+1"
+    )
     assert client.get("/api/v1/books/999").status_code == 404
 
 

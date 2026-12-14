@@ -9,6 +9,7 @@ class StoreLink(BaseModel):
     name: str
     url: str
     kind: str
+    region: str = "ru"
 
 
 class RecommendationItemOut(BaseModel):

@@ -226,6 +226,8 @@ button.big { padding: 13px 28px; font-size: 17px; border-radius: 999px; }
 .ai-card .chips { margin: 8px 0; }
 .ai-card p { margin: 6px 0; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .stores { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; margin-top: 8px; }
+.stores + .stores { margin-top: 4px; }
+.store-label { font-size: 12px; color: var(--muted); align-self: center; margin-right: 2px; }
 .stores a { text-decoration: none; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--line); transition: background .2s, color .2s, transform .2s; }
 .stores a:hover { background: var(--grad); color: #fff; border-color: transparent; transform: translateY(-2px); }
 

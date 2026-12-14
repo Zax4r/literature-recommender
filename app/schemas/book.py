@@ -28,6 +28,7 @@ class BookDetail(BookListItem):
     genres: list[str]
     tropes: list[str]
     store_url: str
+    goodreads_url: str
     tags: list[TagOut]
 
 
